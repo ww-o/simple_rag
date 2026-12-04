@@ -6,23 +6,22 @@
 """
 import sys
 from pathlib import Path
-
 import os
-from dotenv import load_dotenv
 
 import chromadb
 from openai import OpenAI
+from dotenv import load_dotenv
 
 sys.stdout.reconfigure(encoding="utf-8")  # 让 Windows 控制台正常显示中文
 
 # ==================== 配置区(按需修改) ====================
 load_dotenv()                          # 读 .env 文件，把里面的键值塞进 os.environ
-API_KEY = os.environ["ZHIPU_API_KEY"] 
+API_KEY = os.environ.get("ZHIPU_API_KEY") 
 BASE_URL = "https://open.bigmodel.cn/api/paas/v4"  # 智谱 API 地址
 LLM_MODEL = "glm-4-flash"      # 对话模型(可换成 glm-4.6 等)
 EMBED_MODEL = "embedding-3"    # 智谱向量化模型
 
-DOC_PATH = Path(r"第一章 初识智能体.md")
+DOC_PATH = Path(__file__).resolve().parent / "第一章 初识智能体.md"
 PERSIST_DIR = Path(__file__).resolve().parent / "chroma_db"  # 本地向量库存放位置
 
 CHUNK_SIZE = 500    # 每个片段最大字符数
@@ -30,7 +29,7 @@ CHUNK_OVERLAP = 80  # 相邻片段重叠字符数(避免句子被切断丢失上
 TOP_K = 3           # 每次检索取最相关的几个片段
 # =========================================================
 
-client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
+client = None
 
 
 def split_text(text: str) -> list[str]:
@@ -116,12 +115,15 @@ def ask(question: str, col):
 
 
 def main():
-    if "在这里填" in API_KEY:
-        print("请先打开 rag_demo.py,在顶部配置区的 API_KEY 处填入你的智谱 API Key")
+    global client
+    if not API_KEY:
+        print("没读到 ZHIPU_API_KEY：请检查 .env 文件是否存在，或系统环境变量是否设置")
         return
     if not DOC_PATH.exists():
         print(f"找不到文档: {DOC_PATH}")
         return
+
+    client = OpenAI(api_key=API_KEY, base_url=BASE_URL)   # 检查通过后才创建
 
     print(f"正在读取文档: {DOC_PATH.name}")
     text = DOC_PATH.read_text(encoding="utf-8")
